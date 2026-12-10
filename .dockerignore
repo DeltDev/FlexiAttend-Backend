@@ -1,0 +1,19 @@
+# Keep the build context small and the image free of local state.
+node_modules
+**/node_modules
+dist
+coverage
+.git
+.gitignore
+.vscode
+.idea
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.env
+.env.*
+uploads
+test
+**/*.spec.ts
+*.md
+.DS_Store
