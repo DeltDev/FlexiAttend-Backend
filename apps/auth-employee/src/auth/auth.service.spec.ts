@@ -371,3 +371,137 @@ describe('AuthService.login', () => {
     });
   });
 });
+
+describe('AuthService.me (US-2.3)', () => {
+  let service: AuthService;
+  let users: { findOne: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
+  let employees: { findOne: ReturnType<typeof vi.fn> };
+
+  const user = (over: Record<string, unknown> = {}) => ({
+    id: USER_ID,
+    email: 'budi@dexa.co.id',
+    role: 'EMPLOYEE',
+    isActive: 1,
+    createdAt: new Date('2024-02-28T02:10:00.000Z'),
+    ...over,
+  });
+
+  const employee = (over: Record<string, unknown> = {}) => ({
+    id: EMPLOYEE_ID,
+    userId: USER_ID,
+    fullName: 'Budi Santoso',
+    employmentStatus: 'ACTIVE',
+    phone: '081234567890',
+    joinedAt: '2024-03-01',
+    position: { id: 'pos-1', code: 'ENG', name: 'Engineering' },
+    ...over,
+  });
+
+  beforeEach(async () => {
+    users = { findOne: vi.fn(), update: vi.fn() };
+    employees = { findOne: vi.fn() };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        AuthService,
+        LoginAttemptsService,
+        { provide: getRepositoryToken(UserEntity), useValue: users },
+        { provide: getRepositoryToken(EmployeeEntity), useValue: employees },
+        { provide: JwtService, useValue: { signAsync: vi.fn() } },
+      ],
+    }).compile();
+
+    service = module.get<AuthService>(AuthService);
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('returns the user and the linked employee with its position', async () => {
+    users.findOne.mockResolvedValue(user());
+    employees.findOne.mockResolvedValue(employee());
+
+    const result = await service.me(USER_ID);
+
+    expect(result).toEqual({
+      id: USER_ID,
+      email: 'budi@dexa.co.id',
+      role: 'EMPLOYEE',
+      isActive: true,
+      employee: {
+        id: EMPLOYEE_ID,
+        fullName: 'Budi Santoso',
+        position: { id: 'pos-1', code: 'ENG', name: 'Engineering' },
+        employmentStatus: 'ACTIVE',
+        phone: '081234567890',
+        joinedAt: '2024-03-01',
+      },
+      createdAt: '2024-02-28T02:10:00.000Z',
+    });
+  });
+
+  it('looks the account up by the token subject only', async () => {
+    users.findOne.mockResolvedValue(user());
+    employees.findOne.mockResolvedValue(employee());
+
+    await service.me(USER_ID);
+
+    expect(users.findOne).toHaveBeenCalledWith({ where: { id: USER_ID } });
+    expect(employees.findOne).toHaveBeenCalledWith({
+      where: { userId: USER_ID },
+      relations: { position: true },
+    });
+  });
+
+  it('answers employee null for an HRD admin without an employee record', async () => {
+    users.findOne.mockResolvedValue(user({ role: 'HRD_ADMIN', email: 'hrd@dexa.co.id' }));
+    employees.findOne.mockResolvedValue(null);
+
+    const result = await service.me(USER_ID);
+
+    expect(result.employee).toBeNull();
+    expect(result.role).toBe('HRD_ADMIN');
+  });
+
+  it('keeps position null when the employee has no position row', async () => {
+    users.findOne.mockResolvedValue(user());
+    employees.findOne.mockResolvedValue(employee({ position: null }));
+
+    const result = await service.me(USER_ID);
+
+    expect(result.employee?.position).toBeNull();
+  });
+
+  it('refuses a deactivated account even with a valid token', async () => {
+    users.findOne.mockResolvedValue(user({ isActive: 0 }));
+
+    await expect(service.me(USER_ID)).rejects.toMatchObject({
+      status: 401,
+      response: { message: ['Sesi tidak valid, silakan login kembali'] },
+    });
+    expect(employees.findOne).not.toHaveBeenCalled();
+  });
+
+  it('refuses a user that no longer exists', async () => {
+    users.findOne.mockResolvedValue(null);
+
+    await expect(service.me(USER_ID)).rejects.toMatchObject({ status: 401 });
+  });
+
+  it('writes a Date joinedAt as a Jakarta calendar date', async () => {
+    users.findOne.mockResolvedValue(user());
+    employees.findOne.mockResolvedValue(employee({ joinedAt: new Date('2024-03-01T00:00:00.000Z') }));
+
+    const result = await service.me(USER_ID);
+
+    expect(result.employee?.joinedAt).toBe('2024-03-01');
+  });
+
+  it('never exposes the password hash', async () => {
+    users.findOne.mockResolvedValue(user({ passwordHash: 'secret-hash' }));
+    employees.findOne.mockResolvedValue(employee());
+
+    const result = await service.me(USER_ID);
+
+    expect(JSON.stringify(result)).not.toContain('secret-hash');
+  });
+});

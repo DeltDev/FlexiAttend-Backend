@@ -12,7 +12,9 @@ import { EmployeeEntity } from '../entities/employee.entity.js';
 import { LoginDto, LOGIN_MESSAGES } from './dto/login.dto.js';
 import { LoginResponseDto } from './dto/login-response.dto.js';
 import { JwtService } from '@nestjs/jwt';
+import { SESSION_INVALID_MESSAGE } from '@app/common';
 import { LoginAttemptsService } from './login-attempts.service.js';
+import { MeResponseDto } from './dto/me-response.dto.js';
 import { jwtExpiresInSeconds } from './jwt-config.js';
 import bcrypt from 'bcryptjs';
 
@@ -37,6 +39,54 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly attempts: LoginAttemptsService,
   ) {}
+
+  /**
+   * GET /auth/me (US-2.3): the caller's own profile, resolved from the token
+   * subject only. The guard already refused a dead session; the check repeats
+   * here so the service is safe when it is called directly.
+   */
+  async me(userId: string): Promise<MeResponseDto> {
+    const user = await this.users.findOne({ where: { id: userId } });
+    if (!user || !user.isActive) {
+      throw new UnauthorizedException([SESSION_INVALID_MESSAGE]);
+    }
+
+    const employee = await this.employees.findOne({
+      where: { userId },
+      relations: { position: true },
+    });
+
+    return {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      isActive: true,
+      employee: employee
+        ? {
+            id: employee.id,
+            fullName: employee.fullName,
+            position: employee.position
+              ? {
+                  id: employee.position.id,
+                  code: employee.position.code,
+                  name: employee.position.name,
+                }
+              : null,
+            employmentStatus: employee.employmentStatus,
+            phone: employee.phone,
+            joinedAt: this.dateOnly(employee.joinedAt),
+          }
+        : null,
+      createdAt: new Date(user.createdAt).toISOString(),
+    };
+  }
+
+  /** `date` columns come back as a string or a Date, depending on the driver. */
+  private dateOnly(value: Date | string): string {
+    return typeof value === 'string'
+      ? value.slice(0, 10)
+      : new Date(value).toISOString().slice(0, 10);
+  }
 
   async login(
     { identifier, password }: LoginDto,

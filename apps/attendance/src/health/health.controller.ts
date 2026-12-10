@@ -1,7 +1,10 @@
 import { Controller, Get } from '@nestjs/common';
 import { HealthCheck, HealthCheckService } from '@nestjs/terminus';
 import oracledb from 'oracledb';
+import { Public } from '@app/common';
 
+// Public: the compose healthcheck cannot hold a token (US-2.3).
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(private readonly health: HealthCheckService) {}
