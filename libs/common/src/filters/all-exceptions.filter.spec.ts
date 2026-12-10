@@ -32,6 +32,21 @@ describe('AllExceptionsFilter', () => {
     expect(body.message).toEqual(['Terjadi kesalahan pada server']);
   });
 
+  it('translates an unknown field (whitelistValidation) to Indonesian', () => {
+    const body = filter.toBody(
+      new BadRequestException(['property email should not exist']),
+      path,
+    );
+    expect(body.statusCode).toBe(400);
+    expect(body.error).toBe('Bad Request');
+    expect(body.message).toEqual(['field email tidak dikenal']);
+  });
+
+  it('does not mangle other messages', () => {
+    const body = filter.toBody(new ForbiddenException('Akun Anda tidak aktif. Hubungi HRD.'), path);
+    expect(body.message).toEqual(['Akun Anda tidak aktif. Hubungi HRD.']);
+  });
+
   it('maps a duplicate key to 409 and an unreachable database to 503', () => {
     expect(filter.toBody(new Error('ORA-00001: unique constraint violated'), path).statusCode).toBe(
       HttpStatus.CONFLICT,

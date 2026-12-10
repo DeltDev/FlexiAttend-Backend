@@ -4,6 +4,7 @@ import { AuthEmployeeModule } from './auth-employee.module.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AuthEmployeeModule);
+
   configureApp(app, {
     title: 'FlexiAttend - auth service',
     description: 'Login, employee master data and reference data.',

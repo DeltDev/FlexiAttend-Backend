@@ -40,9 +40,21 @@ function reasonPhrase(status: number): string {
 }
 
 function toMessageArray(message: unknown, fallback: string): string[] {
-  if (Array.isArray(message)) return message.map(String);
-  if (typeof message === 'string' && message.length > 0) return [message];
+  if (Array.isArray(message)) return message.map((item) => toIndonesian(String(item)));
+  if (typeof message === 'string' && message.length > 0) return [toIndonesian(message)];
   return [fallback];
+}
+
+/**
+ * The envelope keeps its messages in Bahasa Indonesia. class-validator,
+ * however, writes its own `whitelistValidation` text in English
+ * ("property email should not exist"). Translate that one up here, so no
+ * English rule text can leak into a response body.
+ */
+function toIndonesian(message: string): string {
+  const unknownField = /^property\s+(\S+)\s+should not exist$/.exec(message.trim());
+  if (unknownField) return `field ${unknownField[1]} tidak dikenal`;
+  return message;
 }
 
 @Catch()
