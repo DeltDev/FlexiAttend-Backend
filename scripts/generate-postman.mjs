@@ -13,11 +13,16 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-const OUT_DIR = 'docs/postman';
+// The root docs folder, one level above the backend repo.
+const OUT_DIR = process.env.POSTMAN_OUT ?? '../docs/postman';
 
 const SERVICES = [
-  { name: 'auth', baseUrl: 'http://localhost:8080', port: process.env.PORT_AUTH ?? '3001' },
-  { name: 'attendance', baseUrl: 'http://localhost:8080', port: process.env.PORT_ATTENDANCE ?? '3002' },
+  { name: 'auth', baseUrl: 'http://localhost:3001', port: process.env.PORT_AUTH ?? '3001' },
+  {
+    name: 'attendance',
+    baseUrl: 'http://localhost:3002',
+    port: process.env.PORT_ATTENDANCE ?? '3002',
+  },
 ];
 
 const METHOD_ORDER = ['get', 'post', 'put', 'patch', 'delete'];
@@ -75,7 +80,7 @@ async function build(service) {
   }
   return {
     info: {
-      name: `FlexiAttend - ${spec.info?.title ?? service.name}`,
+      name: spec.info?.title ?? `FlexiAttend - ${service.name}`,
       description: `${spec.info?.description ?? ''} Generated from GET /api/docs-json. Do not hand-edit.`,
       schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
     },

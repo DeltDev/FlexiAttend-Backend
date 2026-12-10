@@ -53,7 +53,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const http = host.switchToHttp();
     const request = http.getRequest<Request>();
     const response = http.getResponse<Response>();
-    const body = this.toBody(exception, request.url ?? '');
+    // originalUrl keeps the /api prefix: req.url has it stripped by the router.
+    const body = this.toBody(exception, request.originalUrl ?? request.url ?? '');
     const error = exception instanceof Error ? exception : undefined;
 
     if (body.statusCode >= 500) {
