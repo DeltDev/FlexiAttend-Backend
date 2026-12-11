@@ -27,7 +27,7 @@ export class PositionsController {
 
   @Get()
   @ApiOperation({
-    summary: 'List every position, ordered by name (US-3.1)',
+    summary: 'List every position, ordered by name',
     description:
       'Read-only reference data for the employee filter and the create/edit forms. There is no POST, PUT or DELETE on purpose: positions are seeded by migration 004.',
   })

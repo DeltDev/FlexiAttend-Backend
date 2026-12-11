@@ -7,7 +7,7 @@ import { EmployeesService } from './employees.service.js';
 import { PositionsController } from '../positions/positions.controller.js';
 import { PositionsService } from '../positions/positions.service.js';
 
-/** US-3.1 .. US-3.4: employee master data plus the read-only positions route. */
+/** Employee master data plus the read-only positions route. */
 @Module({
   imports: [TypeOrmModule.forFeature([EmployeeEntity, PositionEntity])],
   controllers: [EmployeesController, PositionsController],

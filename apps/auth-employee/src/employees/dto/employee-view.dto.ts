@@ -23,7 +23,7 @@ export class EmployeeViewDto {
   @ApiProperty({ example: 'ACTIVE', enum: ['ACTIVE', 'INACTIVE'] })
   employmentStatus!: 'ACTIVE' | 'INACTIVE';
 
-  @ApiProperty({ example: true, description: 'Reflects USERS.isActive.' })
+  @ApiProperty({ example: true, description: 'Reflects the login account active flag.' })
   isActive!: boolean;
 
   @ApiProperty({ example: '2024-03-01T02:10:00.000Z' })
