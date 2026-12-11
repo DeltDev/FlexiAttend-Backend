@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   Post,
+  Query,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -20,8 +21,9 @@ import { Roles, CurrentUser } from '@app/common';
 import type { JwtPayload } from '@app/common';
 import { MAX_UPLOAD_BYTES, type UploadFile } from '../storage/photo-validation.js';
 import { AttendanceService, ATTENDANCE_MESSAGES } from './attendance.service.js';
-import { AttendanceViewDto } from './dto/attendance-view.dto.js';
+import { AttendanceListDto, AttendanceViewDto } from './dto/attendance-view.dto.js';
 import { CheckInDto } from './dto/check-in.dto.js';
+import { HistoryRangeDto } from './dto/history-range.dto.js';
 import { ErrorResponseDto } from '../common/error-response.dto.js';
 
 function errorExample(statusCode: number, error: string, message: string[], path: string) {
@@ -79,6 +81,42 @@ export class AttendanceController {
   })
   today(@CurrentUser() user: JwtPayload): Promise<AttendanceViewDto> {
     return this.attendance.today(user);
+  }
+
+  @Get('me')
+  @ApiOperation({
+    summary: 'My attendance history with photo previews',
+    description:
+      'Scoped by the token: there is no employeeId parameter on this route. Defaults to the current month, newest first, 20 rows per page (max 100).',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'One page of the caller history.',
+    type: AttendanceListDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid date format, inverted range, or a span over 366 days.',
+    type: ErrorResponseDto,
+    example: errorExample(400, 'Bad Request', [ATTENDANCE_MESSAGES.invalidRange], '/api/attendance/me'),
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Missing or invalid token.',
+    type: ErrorResponseDto,
+    example: errorExample(401, 'Unauthorized', ['Token tidak ditemukan'], '/api/attendance/me'),
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'The caller is not an employee, or the account has no employee row.',
+    type: ErrorResponseDto,
+    example: errorExample(403, 'Forbidden', [ATTENDANCE_MESSAGES.notLinked], '/api/attendance/me'),
+  })
+  me(
+    @CurrentUser() user: JwtPayload,
+    @Query() query: HistoryRangeDto,
+  ): Promise<AttendanceListDto> {
+    return this.attendance.myHistory(user, query);
   }
 
   @Post('check-in')

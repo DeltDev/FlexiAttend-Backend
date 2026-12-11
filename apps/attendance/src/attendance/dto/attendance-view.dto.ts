@@ -62,3 +62,25 @@ export class AttendanceViewDto {
   @ApiProperty({ type: [PhotoViewDto] })
   photos!: PhotoViewDto[];
 }
+
+export class AttendanceMetaDto {
+  @ApiProperty({ example: 1 })
+  page!: number;
+
+  @ApiProperty({ example: 20 })
+  limit!: number;
+
+  @ApiProperty({ example: 12 })
+  total!: number;
+
+  @ApiProperty({ example: 1 })
+  totalPages!: number;
+}
+
+export class AttendanceListDto {
+  @ApiProperty({ type: [AttendanceViewDto] })
+  data!: AttendanceViewDto[];
+
+  @ApiProperty({ type: AttendanceMetaDto })
+  meta!: AttendanceMetaDto;
+}
