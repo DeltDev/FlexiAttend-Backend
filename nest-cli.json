@@ -4,7 +4,11 @@
   "sourceRoot": "apps/flexi-attend-backend/src",
   "compilerOptions": {
     "deleteOutDir": true,
-    "builder": "rspack",
+    "builder": {
+      "type": "rspack",
+      "options": { "configPath": "./rspack.config.js" }
+    },
+    "typeCheck": true,
     "tsConfigPath": "apps/flexi-attend-backend/tsconfig.app.json"
   },
   "monorepo": true,

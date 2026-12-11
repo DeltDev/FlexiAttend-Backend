@@ -2,17 +2,20 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { TerminusModule } from '@nestjs/terminus';
 import { CommonModule, JwtAuthGuard, RolesGuard } from '@app/common';
-import { AttendanceController } from './attendance.controller.js';
-import { AttendanceService } from './attendance.service.js';
+import { AttendanceModule as AttendanceFeatureModule } from './attendance/attendance.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health/health.controller.js';
 
 @Module({
-  imports: [TerminusModule, DatabaseModule, CommonModule],
-  controllers: [AttendanceController, HealthController],
+  imports: [
+    TerminusModule,
+    DatabaseModule,
+    CommonModule,
+    AttendanceFeatureModule,
+  ],
+  controllers: [HealthController],
   providers: [
-    AttendanceService,
-    // Order matters: authenticate first, then check the role (US-2.3).
+    // Order matters: authenticate first, then check the role.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],

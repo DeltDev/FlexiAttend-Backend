@@ -1,0 +1,16 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { AttendanceEntity } from '../entities/attendance.entity.js';
+import { AttendancePhotoEntity } from '../entities/attendance-photo.entity.js';
+import { StorageService } from '../storage/storage.service.js';
+import { AttendanceController } from './attendance.controller.js';
+import { AttendanceService } from './attendance.service.js';
+import { EmployeeDirectoryService } from './employee-directory.service.js';
+
+@Module({
+  imports: [TypeOrmModule.forFeature([AttendanceEntity, AttendancePhotoEntity])],
+  controllers: [AttendanceController],
+  providers: [AttendanceService, EmployeeDirectoryService, StorageService],
+  exports: [AttendanceService, EmployeeDirectoryService],
+})
+export class AttendanceModule {}

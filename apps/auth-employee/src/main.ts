@@ -9,9 +9,10 @@ async function bootstrap() {
     title: 'FlexiAttend - auth service',
     description: 'Login, employee master data and reference data.',
   });
-  // PORT_AUTH first, then the container PORT, then the local default. A host
-  // PORT of "0" must not win, or the app binds a random port.
-  const port = Number(process.env.PORT_AUTH ?? process.env.PORT) || 3001;
+  // PORT_AUTH first, then the local default. A host PORT (set by the shell
+  // or IDE, e.g. 50595) must not win, or the app binds the wrong port outside
+  // Docker, where the container sets PORT itself.
+  const port = Number(process.env.PORT_AUTH) || 3001;
   await app.listen(port);
   console.log(`auth-employee listens on port ${port}`);
 }
