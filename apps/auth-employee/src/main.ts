@@ -10,8 +10,8 @@ async function bootstrap() {
     description: 'Login, employee master data and reference data.',
   });
   // PORT_AUTH first, then the local default. A host PORT (set by the shell
-  // or IDE, e.g. 50595) must not win, or the app binds the wrong port outside
-  // Docker, where the container sets PORT itself.
+  // or IDE, e.g. 50595) must not win. Compose sets PORT_AUTH explicitly, so
+  // Docker keeps working without the generic PORT.
   const port = Number(process.env.PORT_AUTH) || 3001;
   await app.listen(port);
   console.log(`auth-employee listens on port ${port}`);

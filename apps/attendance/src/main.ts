@@ -9,8 +9,8 @@ async function bootstrap() {
     description: 'WFH check-in and check-out, own history, HRD monitoring.',
   });
   // PORT_ATTENDANCE first, then the local default. A host PORT (set by the
-  // shell or IDE, e.g. 50595) must not win, or the app binds the wrong port
-  // outside Docker, where the container sets PORT itself.
+  // shell or IDE, e.g. 50595) must not win. Compose sets PORT_ATTENDANCE
+  // explicitly, so Docker keeps working without the generic PORT.
   const port = Number(process.env.PORT_ATTENDANCE) || 3002;
   await app.listen(port);
   console.log(`attendance listens on port ${port}`);
