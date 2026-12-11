@@ -220,8 +220,10 @@ async function main() {
         ]);
         attendanceCount += 1;
 
-        const storageKey = join('seed', person.employeeId, `${date}-check-in.jpg`);
-        const file = join(UPLOAD_DIR, storageKey);
+        // Forward slashes in the key: it is also JSON, and it must resolve the
+        // same way on Windows and inside the Linux container.
+        const storageKey = `seed/${person.employeeId}/${date}-check-in.jpg`;
+        const file = join(UPLOAD_DIR, 'seed', person.employeeId, `${date}-check-in.jpg`);
         mkdirSync(dirname(file), { recursive: true });
         writeFileSync(file, jpeg);
 

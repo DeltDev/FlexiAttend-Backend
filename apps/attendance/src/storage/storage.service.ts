@@ -33,7 +33,10 @@ export class StorageService {
 
   /** Absolute path for a stored key; refuses anything that escapes the root. */
   resolveKey(key: string): string {
-    const full = resolve(this.root, key);
+    // A key written on Windows (the seed used path.join) can hold backslashes.
+    // The service reads on Linux, where a backslash is a file name character.
+    const normalized = key.replace(/\\/g, '/');
+    const full = resolve(this.root, normalized);
     if (full !== this.root && !full.startsWith(`${this.root}${sep}`)) {
       throw new BadRequestException(['Permintaan tidak valid']);
     }

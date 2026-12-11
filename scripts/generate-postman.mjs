@@ -2,26 +2,34 @@
  * Build the Postman collection from each service's OpenAPI document.
  *
  * The collection is generated, never hand-edited: run this after a change to a
- * controller or a DTO. Both apps must be running, because the JSON comes from
- * `GET /api/docs-json`.
+ * controller or a DTO. The contract is read from the saved documents in
+ * `docs/` (`pnpm gen:api` in the SPA saves the same two files). When a saved
+ * document is missing, the script asks the running app for `/api/docs-json`.
  *
- *   pnpm migration:run && pnpm seed      (database, once)
- *   pnpm exec nest start auth-employee   (terminal A)
- *   pnpm exec nest start attendance      (terminal B)
- *   pnpm docs:postman
+ *   cd FlexiAttend-frontend && pnpm gen:api   (saves docs/openapi.*.json)
+ *   cd flexi-attend-backend && pnpm docs:postman
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 // The root docs folder, one level above the backend repo.
 const OUT_DIR = process.env.POSTMAN_OUT ?? '../docs/postman';
 
+// SPEC_DIR holds the saved contracts; both live one level above this repo.
+const SPEC_DIR = process.env.POSTMAN_SPEC_DIR ?? '../docs';
+
 const SERVICES = [
-  { name: 'auth', baseUrl: 'http://localhost:3001', port: process.env.PORT_AUTH ?? '3001' },
+  {
+    name: 'auth',
+    baseUrl: 'http://localhost:8080/api',
+    port: process.env.PORT_AUTH ?? '3001',
+    spec: 'openapi.auth.json',
+  },
   {
     name: 'attendance',
-    baseUrl: 'http://localhost:3002',
+    baseUrl: 'http://localhost:8080/api',
     port: process.env.PORT_ATTENDANCE ?? '3002',
+    spec: 'openapi.attendance.json',
   },
 ];
 
@@ -108,8 +116,15 @@ async function fetchSpec(port) {
   return response.json();
 }
 
+/** Saved contract first, so a rebuild needs no running service. */
+async function loadSpec(service) {
+  const file = join(SPEC_DIR, service.spec);
+  if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8'));
+  return fetchSpec(service.port);
+}
+
 async function build(service) {
-  const spec = await fetchSpec(service.port);
+  const spec = await loadSpec(service);
   const items = [];
   for (const [path, operations] of Object.entries(spec.paths ?? {})) {
     for (const method of METHOD_ORDER) {
@@ -146,8 +161,8 @@ for (const service of SERVICES) {
     const count = collection.item[0].item.length;
     written.push(`${file} (${count} requests)`);
   } catch (error) {
-    console.error(`skip ${service.name}: ${error.message}`);
-    console.error('  start the app first: pnpm exec nest start <app>');
+          console.error(`skip ${service.name}: ${error.message}`);
+    console.error('  save the contract first: cd FlexiAttend-frontend && pnpm gen:api');
   }
 }
 
