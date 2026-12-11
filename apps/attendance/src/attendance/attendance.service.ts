@@ -39,7 +39,7 @@ export const ATTENDANCE_MESSAGES = {
 const DAY_MS = 86_400_000;
 
 /** Shared select list: WORKDATE as text, so no Oracle DATE reaches the app. */
-const ROW_COLUMNS = `ID, EMPLOYEEID, TO_CHAR(WORKDATE, 'YYYY-MM-DD') AS WORKDATE,
+export const ROW_COLUMNS = `ID, EMPLOYEEID, TO_CHAR(WORKDATE, 'YYYY-MM-DD') AS WORKDATE,
               CHECKINAT, CHECKOUTAT, DURATIONMINUTES, STATUS, NOTE`;
 
 @Injectable()
@@ -170,7 +170,7 @@ export class AttendanceService {
   }
 
   /** Photo metadata for many rows in one query, grouped by attendance id. */
-  private async photosFor(ids: string[]): Promise<Map<string, PhotoViewDto[]>> {
+  async photosFor(ids: string[]): Promise<Map<string, PhotoViewDto[]>> {
     const grouped = new Map<string, PhotoViewDto[]>();
     if (ids.length === 0) return grouped;
     const rows = await this.photos.find({
@@ -293,7 +293,7 @@ export class AttendanceService {
 }
 
 /** One raw Oracle row to the plain shape the mapper takes. */
-function rowFromRaw(raw: Record<string, unknown>): {
+export function rowFromRaw(raw: Record<string, unknown>): {
   id: string;
   employeeId: string;
   workDate: string;

@@ -63,6 +63,26 @@ export class AttendanceViewDto {
   photos!: PhotoViewDto[];
 }
 
+export class DailySummaryDto {
+  @ApiProperty({ example: '2026-12-11' })
+  date!: string;
+
+  @ApiProperty({ example: 3 })
+  present!: number;
+
+  @ApiProperty({ example: 1 })
+  late!: number;
+
+  @ApiProperty({ example: 2 })
+  checkedOut!: number;
+
+  @ApiProperty({ example: 5 })
+  totalEmployees!: number;
+
+  @ApiProperty({ example: 1, description: 'Never negative: a new joiner stays inside the denominator.' })
+  notCheckedIn!: number;
+}
+
 export class AttendanceMetaDto {
   @ApiProperty({ example: 1 })
   page!: number;

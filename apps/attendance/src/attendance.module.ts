@@ -3,6 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { TerminusModule } from '@nestjs/terminus';
 import { CommonModule, JwtAuthGuard, RolesGuard } from '@app/common';
 import { AttendanceModule as AttendanceFeatureModule } from './attendance/attendance.module.js';
+import { MonitoringModule } from './monitoring/monitoring.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health/health.controller.js';
 
@@ -12,6 +13,7 @@ import { HealthController } from './health/health.controller.js';
     DatabaseModule,
     CommonModule,
     AttendanceFeatureModule,
+    MonitoringModule,
   ],
   controllers: [HealthController],
   providers: [
