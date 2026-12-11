@@ -27,10 +27,49 @@ const SERVICES = [
 
 const METHOD_ORDER = ['get', 'post', 'put', 'patch', 'delete'];
 
+/** Follow a `$ref` so a DTO schema can be read without a codegen step. */
+function resolveSchema(spec, schema) {
+  if (!schema) return null;
+  const ref = schema.$ref;
+  if (!ref) return schema;
+  const name = ref.split('/').pop();
+  return spec.components?.schemas?.[name] ?? null;
+}
+
+/**
+ * Swagger writes `@ApiProperty({ example })` on the fields, not on the body,
+ * so build the request body from those field examples. A DTO without them
+ * still yields a placeholder of the right type.
+ */
+function exampleFromSchema(spec, schema, depth = 0) {
+  const resolved = resolveSchema(spec, schema);
+  if (!resolved || depth > 4) return undefined;
+  if (resolved.example !== undefined) return resolved.example;
+  if (resolved.type === 'array') {
+    const item = exampleFromSchema(spec, resolved.items, depth + 1);
+    return item === undefined ? [] : [item];
+  }
+  if (resolved.type === 'object' || resolved.properties) {
+    const body = {};
+    for (const [key, value] of Object.entries(resolved.properties ?? {})) {
+      const sample = exampleFromSchema(spec, value, depth + 1);
+      if (sample !== undefined) body[key] = sample;
+    }
+    return body;
+  }
+  return undefined;
+}
+
 /** OpenAPI operation -> Postman item. */
-function toItem(path, method, operation, service) {
+function toItem(spec, path, method, operation, service) {
   const segments = path.split('/').filter(Boolean);
-  const example = operation.requestBody?.content?.['application/json']?.example;
+  const jsonBody = operation.requestBody?.content?.['application/json'];
+  const example = jsonBody?.example ?? exampleFromSchema(spec, jsonBody?.schema);
+  // A guarded operation sends the token from the collection variable.
+  const needsToken = (operation.security ?? []).some((entry) => 'bearer' in entry);
+  const header = [{ key: 'Accept', value: 'application/json' }];
+  if (needsToken) header.push({ key: 'Authorization', value: 'Bearer {{accessToken}}' });
+  if (example) header.push({ key: 'Content-Type', value: 'application/json' });
   const query = (operation.parameters ?? [])
     .filter((p) => p.in === 'query')
     .map((p) => ({ key: p.name, value: '', description: p.description ?? '', disabled: !p.required }));
@@ -39,7 +78,7 @@ function toItem(path, method, operation, service) {
     name: `${operation.summary ?? `${method.toUpperCase()} ${path}`}`,
     request: {
       method: method.toUpperCase(),
-      header: [{ key: 'Accept', value: 'application/json' }],
+      header,
       url: {
         raw: `{{baseUrl}}${path}`,
         host: ['{{baseUrl}}'],
@@ -75,7 +114,7 @@ async function build(service) {
   for (const [path, operations] of Object.entries(spec.paths ?? {})) {
     for (const method of METHOD_ORDER) {
       if (!operations[method]) continue;
-      items.push(toItem(path, method, operations[method], service.name));
+      items.push(toItem(spec, path, method, operations[method], service.name));
     }
   }
   return {
