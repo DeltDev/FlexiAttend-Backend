@@ -123,4 +123,79 @@ export class AttendanceController {
   ): Promise<AttendanceViewDto> {
     return this.attendance.checkIn(user, file, dto.note);
   }
+
+
+
+  @Post('check-out')
+  @HttpCode(200)
+  @UseInterceptors(FileInterceptor('photo', uploadLimits))
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        photo: { type: 'string', format: 'binary', description: 'Optional JPEG or PNG, max 5 MB.' },
+      },
+    },
+  })
+  @ApiOperation({
+    summary: 'Check out with an optional second photo',
+    description:
+      'Sets checkOutAt and durationMinutes with one conditional UPDATE, so two open tabs cannot both win. Without a check-in today the answer is 409, not 404. Check-out opens at 17:00 Asia/Jakarta (WORK_END); earlier attempts get 409.',
+  })
+  @ApiResponse({ status: 200, description: 'The completed attendance row.', type: AttendanceViewDto })
+  @ApiResponse({
+    status: 400,
+    description: 'The second photo is present but not a valid image.',
+    type: ErrorResponseDto,
+    example: errorExample(400, 'Bad Request', ['Format foto harus JPEG atau PNG'], '/api/attendance/check-out'),
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Missing or invalid token.',
+    type: ErrorResponseDto,
+    example: errorExample(401, 'Unauthorized', ['Token tidak ditemukan'], '/api/attendance/check-out'),
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'The caller is not an employee, or the account has no employee row.',
+    type: ErrorResponseDto,
+    example: errorExample(403, 'Forbidden', [ATTENDANCE_MESSAGES.notLinked], '/api/attendance/check-out'),
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'No check-in today, already checked out, or before the check-out opening time.',
+    type: ErrorResponseDto,
+    examples: {
+      notCheckedIn: {
+        summary: 'Never checked in',
+        value: errorExample(409, 'Conflict', [ATTENDANCE_MESSAGES.notCheckedIn], '/api/attendance/check-out'),
+      },
+      alreadyCheckedOut: {
+        summary: 'Already checked out',
+        value: errorExample(
+          409,
+          'Conflict',
+          [ATTENDANCE_MESSAGES.alreadyCheckedOut],
+          '/api/attendance/check-out',
+        ),
+      },
+      tooEarly: {
+        summary: 'Before check-out opens',
+        value: errorExample(
+          409,
+          'Conflict',
+          [ATTENDANCE_MESSAGES.tooEarlyToCheckOut],
+          '/api/attendance/check-out',
+        ),
+      },
+    },
+  })
+  checkOut(
+    @CurrentUser() user: JwtPayload,
+    @UploadedFile() file: UploadFile | undefined,
+  ): Promise<AttendanceViewDto> {
+    return this.attendance.checkOut(user, file);
+  }
+
 }

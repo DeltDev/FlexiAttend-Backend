@@ -36,6 +36,19 @@ export function isLate(at: Date = new Date(), start = process.env.WORK_START ?? 
   return jakartaClock(at) > start;
 }
 
+/** `WORK_END` (default 17:00): check-out is closed before this local time. */
+export function isBeforeWorkEnd(
+  at: Date = new Date(),
+  end = process.env.WORK_END ?? '17:00',
+): boolean {
+  return jakartaClock(at) < end;
+}
+
+/** The configured local check-out opening time, `HH:mm`. */
+export function workEnd(): string {
+  return process.env.WORK_END ?? '17:00';
+}
+
 /** First and last day of the month that contains `at`, as Jakarta dates. */
 export function currentMonthRange(at: Date = new Date()): { from: string; to: string } {
   const day = jakartaDate(at);

@@ -2,7 +2,7 @@ import { ConflictException, ForbiddenException, Injectable } from '@nestjs/commo
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { randomUUID } from 'node:crypto';
-import { jakartaDate, isLate } from '@app/common';
+import { jakartaDate, isBeforeWorkEnd, isLate, workEnd } from '@app/common';
 import type { JwtPayload } from '@app/common';
 import { AttendanceEntity } from '../entities/attendance.entity.js';
 import { AttendancePhotoEntity } from '../entities/attendance-photo.entity.js';
@@ -15,6 +15,9 @@ import { EmployeeDirectoryService } from './employee-directory.service.js';
 export const ATTENDANCE_MESSAGES = {
   notLinked: 'Akun ini tidak terhubung ke data karyawan',
   alreadyCheckedIn: 'Anda sudah check-in hari ini',
+  notCheckedIn: 'Anda belum check-in hari ini',
+  alreadyCheckedOut: 'Anda sudah check-out hari ini',
+  tooEarlyToCheckOut: `Check-out baru dapat dilakukan pukul ${workEnd()} WIB`,
 } as const;
 
 
@@ -118,6 +121,8 @@ export class AttendanceService {
       }
       throw error;
     }
+
+    
   }
 
   /** Photo metadata for one attendance. Public: the monitoring detail reuses it. */
@@ -128,6 +133,87 @@ export class AttendanceService {
     });
     return rows.map(toPhotoView);
   }
+
+
+  async checkOut(user: JwtPayload, file: UploadFile | undefined): Promise<AttendanceViewDto> {
+    const employeeId = requireEmployee(user);
+    if (file) assertImage(file);
+    const workDate = jakartaDate();
+    const now = new Date();
+    if (isBeforeWorkEnd(now)) {
+      throw new ConflictException([ATTENDANCE_MESSAGES.tooEarlyToCheckOut]);
+    }
+
+    // Same raw TO_DATE bind as today(): a JS Date bind missed the row live.
+    const rows: Array<Record<string, unknown>> = await this.dataSource.query(
+      `SELECT ID, EMPLOYEEID, TO_CHAR(WORKDATE, 'YYYY-MM-DD') AS WORKDATE, CHECKINAT, CHECKOUTAT,
+              DURATIONMINUTES, STATUS, NOTE
+         FROM ATTENDANCES
+        WHERE EMPLOYEEID = :1
+          AND WORKDATE = TO_DATE(:2, 'YYYY-MM-DD')`,
+      [employeeId, workDate],
+    );
+    const raw = rows[0];
+    if (!raw) throw new ConflictException([ATTENDANCE_MESSAGES.notCheckedIn]);
+    const row = {
+      id: String(raw.ID),
+      employeeId: String(raw.EMPLOYEEID),
+      workDate: raw.WORKDATE as string,
+      checkInAt: raw.CHECKINAT as Date | string,
+      checkOutAt: (raw.CHECKOUTAT as Date | string | null) ?? null,
+      durationMinutes:
+        raw.DURATIONMINUTES === null || raw.DURATIONMINUTES === undefined
+          ? null
+          : Number(raw.DURATIONMINUTES),
+      status: String(raw.STATUS) as 'PRESENT' | 'LATE',
+      note: (raw.NOTE as string | null) ?? null,
+    };
+    if (row.checkOutAt) throw new ConflictException([ATTENDANCE_MESSAGES.alreadyCheckedOut]);
+
+    const minutes = Math.max(
+      0,
+      Math.round((now.getTime() - new Date(row.checkInAt).getTime()) / 60_000),
+    );
+
+    // Bytes first, then one conditional UPDATE: if the update loses the
+    // race, the saved file is removed and the row stays untouched.
+    const saved = file ? await this.storage.save(employeeId, workDate, file) : null;
+    try {
+      const result: unknown = await this.dataSource.query(
+        `UPDATE ATTENDANCES
+            SET CHECKOUTAT = :1, DURATIONMINUTES = :2, UPDATEDAT = :3
+          WHERE ID = :4 AND CHECKOUTAT IS NULL`,
+        [now, minutes, now, row.id],
+      );
+      // TypeORM query() returns raw.rowsAffected itself for an UPDATE;
+      // reading .rowsAffected off that number made a good update look
+      // like a lost race and deleted the saved photo.
+      const affected = Number(result);
+      if (affected === 0) throw new ConflictException([ATTENDANCE_MESSAGES.alreadyCheckedOut]);
+
+      if (saved) {
+        await this.photos.save(
+          this.photos.create({
+            id: randomUUID(),
+            attendanceId: row.id,
+            kind: 'CHECK_OUT',
+            storageKey: saved.key,
+            mimeType: file!.mimetype,
+            sizeBytes: saved.size,
+          }),
+        );
+      }
+    } catch (error) {
+      if (saved) await this.storage.remove(saved.key); // no orphan file
+      throw error;
+    }
+
+    return toAttendanceView(
+      { ...row, checkOutAt: now, durationMinutes: minutes },
+      { workDate, employee: await this.directory.one(employeeId), photos: await this.photosOf(row.id) },
+    );
+  }
+
 }
 
 function requireEmployee(user: JwtPayload): string {
