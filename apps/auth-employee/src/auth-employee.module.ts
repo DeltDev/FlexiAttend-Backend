@@ -7,9 +7,10 @@ import { AuthEmployeeService } from './auth-employee.service.js';
 import { HealthController } from './health/health.controller.js';
 import { DatabaseModule } from './database/database.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { EmployeesModule } from './employees/employees.module.js';
 
 @Module({
-  imports: [TerminusModule, DatabaseModule, CommonModule, AuthModule],
+  imports: [TerminusModule, DatabaseModule, CommonModule, AuthModule, EmployeesModule],
   controllers: [AuthEmployeeController, HealthController],
   providers: [
     AuthEmployeeService,
