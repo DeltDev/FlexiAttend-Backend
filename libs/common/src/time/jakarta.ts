@@ -36,6 +36,30 @@ export function isLate(at: Date = new Date(), start = process.env.WORK_START ?? 
   return jakartaClock(at) > start;
 }
 
+/** Check-in opens at `CHECK_IN_OPEN` (default 08:00, Jakarta). */
+export function checkInOpens(): string {
+  return process.env.CHECK_IN_OPEN ?? '08:00';
+}
+
+/** The shift start; it also closes the check-in window. */
+export function workStart(): string {
+  return process.env.WORK_START ?? '09:00';
+}
+
+export type CheckInWindow = 'BEFORE_OPEN' | 'OPEN' | 'AFTER_CLOSE';
+
+/** The check-in form is open only from 08:00 to 09:00 Jakarta, both included. */
+export function checkInWindow(
+  at: Date = new Date(),
+  open = checkInOpens(),
+  close = workStart(),
+): CheckInWindow {
+  const clock = jakartaClock(at);
+  if (clock < open) return 'BEFORE_OPEN';
+  if (clock > close) return 'AFTER_CLOSE';
+  return 'OPEN';
+}
+
 /** `WORK_END` (default 17:00): check-out is closed before this local time. */
 export function isBeforeWorkEnd(
   at: Date = new Date(),

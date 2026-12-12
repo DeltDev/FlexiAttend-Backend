@@ -9,7 +9,16 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { currentMonthRange, jakartaDate, isBeforeWorkEnd, isLate, workEnd } from '@app/common';
+import {
+  checkInOpens,
+  checkInWindow,
+  currentMonthRange,
+  jakartaDate,
+  isBeforeWorkEnd,
+  isLate,
+  workEnd,
+  workStart,
+} from '@app/common';
 import type { JwtPayload } from '@app/common';
 import { AttendanceEntity } from '../entities/attendance.entity.js';
 import { AttendancePhotoEntity } from '../entities/attendance-photo.entity.js';
@@ -30,6 +39,9 @@ export const ATTENDANCE_MESSAGES = {
   notCheckedIn: 'Anda belum check-in hari ini',
   alreadyCheckedOut: 'Anda sudah check-out hari ini',
   tooEarlyToCheckOut: `Check-out baru dapat dilakukan pukul ${workEnd()} WIB`,
+  beforeCheckIn: `Check-in baru dibuka pukul ${checkInOpens()} WIB`,
+  afterCheckIn: `Check-in sudah ditutup pukul ${workStart()} WIB`,
+  outsideCheckInWindow: `Check-in hanya dapat dilakukan pukul ${checkInOpens()}-${workStart()} WIB`,
   notFound: 'Data absensi tidak ditemukan',
   photoNotFound: 'Foto tidak ditemukan',
   invalidRange: 'Rentang tanggal tidak valid',
@@ -80,6 +92,12 @@ export class AttendanceService {
   ): Promise<AttendanceViewDto> {
     const employeeId = requireEmployee(user);
     assertImage(file);
+
+    // The window is checked before the bytes are written, so an early or a
+    // late request leaves no file and no row behind.
+    const window = checkInWindow();
+    if (window === 'BEFORE_OPEN') throw new ConflictException([ATTENDANCE_MESSAGES.beforeCheckIn]);
+    if (window === 'AFTER_CLOSE') throw new ConflictException([ATTENDANCE_MESSAGES.afterCheckIn]);
 
     const workDate = jakartaDate();
     // Bytes first: the row cannot point at a file that failed to save.

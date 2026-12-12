@@ -127,7 +127,7 @@ export class AttendanceController {
   @ApiOperation({
     summary: 'Check in with a photo',
     description:
-      'The photo is required and checked three ways: declared type, magic bytes, size. The status is PRESENT before 09:00 Jakarta and LATE after. A second check-in on the same work date is 409.',
+      'The photo is required and checked three ways: declared type, magic bytes, size. Check-in opens at 08:00 and closes at 09:00 Asia/Jakarta (CHECK_IN_OPEN, WORK_START); outside that window the answer is 409 and nothing is stored. The status is PRESENT. A second check-in on the same work date is 409.',
   })
   @ApiResponse({ status: 201, description: 'The new attendance row.', type: AttendanceViewDto })
   @ApiResponse({
@@ -150,9 +150,15 @@ export class AttendanceController {
   })
   @ApiResponse({
     status: 409,
-    description: 'Already checked in today.',
+    description:
+      'Outside the 08:00-09:00 Jakarta window (CHECK_IN_OPEN, WORK_START) or already checked in today.',
     type: ErrorResponseDto,
-    example: errorExample(409, 'Conflict', [ATTENDANCE_MESSAGES.alreadyCheckedIn], '/api/attendance/check-in'),
+    example: errorExample(
+      409,
+      'Conflict',
+      [ATTENDANCE_MESSAGES.beforeCheckIn],
+      '/api/attendance/check-in',
+    ),
   })
   checkIn(
     @CurrentUser() user: JwtPayload,
