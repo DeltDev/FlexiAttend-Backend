@@ -32,7 +32,7 @@ SQL
 echo "Tables in $DB_USER:"
 echo "$TABLES"
 
-for expected in ATTENDANCES ATTENDANCE_PHOTOS EMPLOYEES POSITIONS USERS; do
+for expected in ATTENDANCES ATTENDANCE_PHOTOS EMPLOYEES NOTIFICATIONS POSITIONS USERS; do
   if ! echo "$TABLES" | grep -qx "$expected"; then
     echo "ERROR: table $expected is missing." >&2
     exit 1
@@ -43,7 +43,7 @@ done
 COLUMNS="$(docker exec -i "$CONTAINER" sqlplus -s "$CONNECT" <<'SQL'
 set heading off pagesize 0 feedback off
 select table_name || '.' || column_name from user_tab_columns
-where table_name in ('USERS','EMPLOYEES','POSITIONS','ATTENDANCES','ATTENDANCE_PHOTOS')
+where table_name in ('USERS','EMPLOYEES','POSITIONS','ATTENDANCES','ATTENDANCE_PHOTOS','NOTIFICATIONS')
 order by 1;
 exit;
 SQL
@@ -54,7 +54,8 @@ for expected in \
   EMPLOYEES.FULLNAME EMPLOYEES.EMPLOYMENTSTATUS EMPLOYEES.JOINEDAT \
   POSITIONS.CODE \
   ATTENDANCES.WORKDATE ATTENDANCES.CHECKINAT ATTENDANCES.STATUS ATTENDANCES.DURATIONMINUTES \
-  ATTENDANCE_PHOTOS.STORAGEKEY ATTENDANCE_PHOTOS.KIND; do
+  ATTENDANCE_PHOTOS.STORAGEKEY ATTENDANCE_PHOTOS.KIND \
+  NOTIFICATIONS.USERID NOTIFICATIONS.TYPE NOTIFICATIONS.DEDUPEKEY NOTIFICATIONS.READAT; do
   if ! echo "$COLUMNS" | grep -qx "$expected"; then
     echo "ERROR: column $expected is missing." >&2
     exit 1
@@ -69,4 +70,4 @@ SQL
 )"
 
 echo "Positions seeded: $SEEDED"
-echo "Migrations applied. All 5 tables exist with the designed columns."
+echo "Migrations applied. All 6 tables exist with the designed columns."

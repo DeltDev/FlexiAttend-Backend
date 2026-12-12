@@ -7,9 +7,13 @@ import { AttendanceController } from './attendance.controller.js';
 import { AttendancePhotosController } from './attendance-photos.controller.js';
 import { AttendanceService } from './attendance.service.js';
 import { EmployeeDirectoryService } from './employee-directory.service.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([AttendanceEntity, AttendancePhotoEntity])],
+  imports: [
+    TypeOrmModule.forFeature([AttendanceEntity, AttendancePhotoEntity]),
+    NotificationsModule,
+  ],
   controllers: [AttendanceController, AttendancePhotosController],
   providers: [AttendanceService, EmployeeDirectoryService, StorageService],
   exports: [AttendanceService, EmployeeDirectoryService],

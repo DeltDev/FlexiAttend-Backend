@@ -4,6 +4,8 @@ import { TerminusModule } from '@nestjs/terminus';
 import { CommonModule, JwtAuthGuard, RolesGuard } from '@app/common';
 import { AttendanceModule as AttendanceFeatureModule } from './attendance/attendance.module.js';
 import { MonitoringModule } from './monitoring/monitoring.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
+import { TrackerModule } from './tracker/tracker.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health/health.controller.js';
 
@@ -13,6 +15,10 @@ import { HealthController } from './health/health.controller.js';
     DatabaseModule,
     CommonModule,
     AttendanceFeatureModule,
+    NotificationsModule,
+    // Before MonitoringModule: /attendance/tracker must be registered before
+    // /attendance/:id, or "tracker" is read as an id.
+    TrackerModule,
     MonitoringModule,
   ],
   controllers: [HealthController],

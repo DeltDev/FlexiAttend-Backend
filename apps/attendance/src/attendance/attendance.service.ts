@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -13,6 +14,7 @@ import {
   checkInOpens,
   checkInWindow,
   currentMonthRange,
+  jakartaClock,
   jakartaDate,
   isBeforeWorkEnd,
   isLate,
@@ -32,6 +34,10 @@ import {
 } from './dto/attendance-view.dto.js';
 import { HistoryRangeDto } from './dto/history-range.dto.js';
 import { EmployeeDirectoryService } from './employee-directory.service.js';
+import {
+  NotificationsService,
+  type CreateNotificationInput,
+} from '../notifications/notifications.service.js';
 
 export const ATTENDANCE_MESSAGES = {
   notLinked: 'Akun ini tidak terhubung ke data karyawan',
@@ -56,12 +62,15 @@ export const ROW_COLUMNS = `ID, EMPLOYEEID, TO_CHAR(WORKDATE, 'YYYY-MM-DD') AS W
 
 @Injectable()
 export class AttendanceService {
+  private readonly logger = new Logger(AttendanceService.name);
+
   constructor(
     @InjectRepository(AttendanceEntity) private readonly attendance: Repository<AttendanceEntity>,
     @InjectRepository(AttendancePhotoEntity) private readonly photos: Repository<AttendancePhotoEntity>,
     private readonly dataSource: DataSource,
     private readonly storage: StorageService,
     private readonly directory: EmployeeDirectoryService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async today(user: JwtPayload): Promise<AttendanceViewDto> {
@@ -100,12 +109,12 @@ export class AttendanceService {
     if (window === 'AFTER_CLOSE') throw new ConflictException([ATTENDANCE_MESSAGES.afterCheckIn]);
 
     const workDate = jakartaDate();
+    const now = new Date();
     // Bytes first: the row cannot point at a file that failed to save.
     const saved = await this.storage.save(employeeId, workDate, file!);
 
     try {
       const row = await this.dataSource.transaction(async (manager) => {
-        const now = new Date();
         const created = manager.create(AttendanceEntity, {
           id: randomUUID(),
           employeeId,
@@ -130,6 +139,20 @@ export class AttendanceService {
           }),
         );
         return created;
+      });
+
+      // The row is committed now, so the confirmation can be written and
+      // pushed. A failure here must not undo a good check-in.
+      await this.notify(user.sub, {
+        type: 'CHECK_IN_CONFIRMED',
+        dedupeKey: `checkin:${row.id}`,
+        title: 'Absen masuk tercatat',
+        body: `Kamu tercatat masuk pukul ${jakartaClock(now)} WIB.`,
+        payload: {
+          attendanceId: row.id,
+          status: row.status,
+          checkInAt: new Date(now).toISOString(),
+        },
       });
 
       return toAttendanceView(row, {
@@ -303,10 +326,30 @@ export class AttendanceService {
       throw error;
     }
 
+    await this.notify(user.sub, {
+      type: 'CHECK_OUT_CONFIRMED',
+      dedupeKey: `checkout:${row.id}`,
+      title: 'Absen keluar tercatat',
+      body: `Kamu tercatat keluar pukul ${jakartaClock(now)} WIB. Durasi kerja ${minutes} menit.`,
+      payload: { attendanceId: row.id, durationMinutes: minutes },
+    });
+
     return toAttendanceView(
       { ...row, checkOutAt: now, durationMinutes: minutes },
       { workDate, employee: await this.directory.one(employeeId), photos: await this.photosOf(row.id) },
     );
+  }
+
+  /** Best effort, after the commit: a bell row never undoes a good request. */
+  private async notify(
+    userId: string,
+    input: Omit<CreateNotificationInput, 'userId'>,
+  ): Promise<void> {
+    try {
+      await this.notifications.create({ userId, ...input });
+    } catch (error) {
+      this.logger.warn(`notification not written: ${String(error)}`);
+    }
   }
 }
 
